@@ -12,17 +12,20 @@
 		<meta name="theme-color" content="#000000">
 		<link rel="manifest" href="manifest.json">
 <script>
-// Some files are packed, renamed or split into parts (this host limits file types and
-// sizes): fetch the parts one after another, unpack them if packed, and hand them to the
-// game as the file it asked for, while they arrive.
-// The first time, the downloaded files are also saved in this browser (IndexedDB), so the
-// next visit or reload starts without downloading them again. A new build has new ids, so
-// it is downloaded once and replaces the old copy. If saving is not allowed, it just
-// downloads every time.
+// Some files are packed, renamed or split into parts (this host limits file types and sizes): fetch the parts one
+// after another, unpack them if packed, and hand them to the game as the file it asked for, while they arrive.
+// The first time, the downloaded files are also saved in this browser (IndexedDB), so the next visit or reload starts
+// without downloading them again. A file that has changed has a new id, so only that one is downloaded again and
+// replaces the old copy. If saving is not allowed, it just downloads every time. If the connection breaks, it tries again.
+//
+// FILES is what the engine asks for at the start. PACKS is the rest of the game (scripts/autoload/packs.gd): it follows
+// in this order as soon as the start is here, or earlier when the game wants one.
 (() => {
-  const FILES = {"index.pck": {"id": "0b25fb6425f239c1", "parts": ["index.pck.wasm"]}, "index.wasm": {"id": "fc74679e3b97f768", "gzip": ["index.gz.wasm"], "parts": ["index.part1.wasm", "index.part2.wasm"]}};
+  const FILES = {"index.pck": {"id": "bd96d787f3f2c5b5", "size": 1023152, "parts": ["index.pck.wasm"]}, "index.wasm": {"id": "d01a5a7ad6be29e2", "gzip": ["index.gz.wasm"], "parts": ["index.wasm"]}};
+  const PACKS = {"play": {"id": "e384fb81fad4e2e2", "size": 8101080, "parts": ["pack.play.wasm"]}, "tutorial": {"id": "739b715462e3b92b", "size": 1458316, "parts": ["pack.tutorial.wasm"]}, "stage1": {"id": "cf526d9bf6964b52", "size": 388384, "parts": ["pack.stage1.wasm"]}, "song1": {"id": "b52e3a7951839344", "size": 3154948, "parts": ["pack.song1.wasm"]}, "boss": {"id": "fb3b6dac4300cf96", "size": 8376724, "parts": ["pack.boss.wasm"]}, "song2": {"id": "ad38ea1ba06eb864", "size": 2744132, "parts": ["pack.song2.wasm"]}};
   const canUnpack = typeof DecompressionStream === "function";
   const realFetch = window.fetch.bind(window);
+  const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
   const openDb = () => new Promise((ok, no) => {
     const req = indexedDB.open("eterwolf-files", 1);
@@ -53,50 +56,108 @@
       };
     } catch (e) {}
   };
-  const pump = async (reader, out, keep) => {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) return;
-      out.enqueue(value);
-      if (keep) keep.push(value);
+  // One file from the server, piece by piece. After a broken connection it starts over and leaves out what it has.
+  const download = async (address, push) => {
+    let got = 0;
+    for (let tries = 0; ; tries++) {
+      try {
+        const res = await realFetch(address, { cache: "no-cache" });
+        if (!res.ok) throw new Error("Could not load " + address + " (" + res.status + ")");
+        const reader = res.body.getReader();
+        let skip = got;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) return;
+          if (skip >= value.length) { skip -= value.length; continue; }
+          const fresh = skip ? value.subarray(skip) : value;
+          skip = 0;
+          got += fresh.length;
+          push(fresh);
+        }
+      } catch (e) {
+        if (tries >= 20) throw e;
+        await pause(Math.min(500 * (tries + 1), 4000));
+      }
     }
   };
+  // A file: the saved copy, or downloaded and saved. push gets it piece by piece.
+  const take = async (name, file, push) => {
+    const packed = !!(file.gzip && canUnpack);
+    const key = name + "|" + file.id + "|" + (packed ? "gzip" : "parts");
+    const saved = await loadSaved(key);
+    if (saved) {
+      const reader = saved.stream().getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return;
+        push(value);
+      }
+    }
+    const chunks = [];
+    for (const part of packed ? file.gzip : file.parts) {
+      await download(new URL(part, location.href).href, (chunk) => { chunks.push(chunk); push(chunk); });
+    }
+    save(key, name, new Blob(chunks));
+  };
 
+  let starting = Object.keys(FILES).length;
+  let follow;
+  const startIsHere = new Promise((ok) => { follow = ok; });
   window.fetch = (input, init) => {
     const url = typeof input === "string" ? input : (input && input.url) || "";
     const name = url.split(/[?#]/)[0].split("/").pop();
     const file = FILES[name];
     if (!file) return realFetch(input, init);
-    const packed = !!(file.gzip && canUnpack);
-    const parts = packed ? file.gzip : file.parts;
-    const key = name + "|" + file.id + "|" + (packed ? "gzip" : "parts");
-    const base = new URL(url, location.href);
     let body = new ReadableStream({
       async start(out) {
         try {
-          const saved = await loadSaved(key);
-          if (saved) {
-            await pump(saved.stream().getReader(), out, null);
-            out.close();
-            return;
-          }
-          const chunks = [];
-          for (const part of parts) {
-            const res = await realFetch(new URL(part, base).href, init);
-            if (!res.ok) throw new Error("Could not load " + part + " (" + res.status + ")");
-            await pump(res.body.getReader(), out, chunks);
-          }
+          await take(name, file, (chunk) => out.enqueue(chunk));
           out.close();
-          save(key, name, new Blob(chunks));
+          if (--starting === 0) follow();
         } catch (e) {
           out.error(e);
         }
       }
     });
-    if (packed) body = body.pipeThrough(new DecompressionStream("gzip"));
+    if (file.gzip && canUnpack) body = body.pipeThrough(new DecompressionStream("gzip"));
     const type = name.endsWith(".wasm") ? "application/wasm" : "application/octet-stream";
     return Promise.resolve(new Response(body, { status: 200, headers: { "Content-Type": type } }));
   };
+
+  // The packs. The game asks: ready(name), got(name) and size(name) in bytes, want(name) = this one now, please.
+  let engineIsHere;
+  const engine = new Promise((ok) => { engineIsHere = ok; });
+  const state = {};
+  for (const name of Object.keys(PACKS)) state[name] = { got: 0, ready: false, job: null };
+  const bring = (name) => {
+    const s = state[name];
+    if (!s.job) {
+      s.job = (async () => {
+        const chunks = [];
+        while (!s.ready) {
+          try {
+            await take("pack:" + name, PACKS[name], (chunk) => { chunks.push(chunk); s.got += chunk.length; });
+            (await engine).copyToFS("/packs/" + name + ".pck", await new Blob(chunks).arrayBuffer());
+            s.ready = true;
+          } catch (e) {
+            console.warn(e);
+            chunks.length = 0;
+            s.got = 0;
+            await pause(3000);
+          }
+        }
+      })();
+    }
+    return s.job;
+  };
+  window.gamePacks = {
+    ready: (name) => state[name].ready,
+    got: (name) => state[name].got,
+    size: (name) => PACKS[name].size,
+    want: (name) => { startIsHere.then(() => bring(name)); },
+    begin: (running) => engineIsHere(running),
+  };
+  startIsHere.then(async () => { for (const name of Object.keys(PACKS)) await bring(name); });
 })();
 </script>
 
@@ -207,7 +268,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":25232020,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1023152,"index.wasm":22780347},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -306,6 +367,7 @@ const engine = new Engine(GODOT_CONFIG);
 				}
 			},
 		}).then(() => {
+			window.gamePacks.begin(engine);
 			setStatusMode('hidden');
 		}, displayFailureNotice);
 	}
