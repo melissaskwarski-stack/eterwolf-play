@@ -21,8 +21,8 @@
 // FILES is what the engine asks for at the start. PACKS is the rest of the game (scripts/autoload/packs.gd): it follows
 // in this order as soon as the start is here, or earlier when the game wants one.
 (() => {
-  const FILES = {"index.pck": {"id": "6920a7bb1957ee00", "size": 1028496, "parts": ["index.pck.wasm"]}, "index.wasm": {"id": "d01a5a7ad6be29e2", "gzip": ["index.gz.wasm"], "parts": ["index.wasm"]}};
-  const PACKS = {"play": {"id": "a3bc93548f979424", "size": 8663272, "parts": ["pack.play.wasm"]}, "tutorial": {"id": "b0efeaf7ad2b47f9", "size": 3014228, "parts": ["pack.tutorial.wasm"]}, "stage1": {"id": "f4f01ce5adffb06d", "size": 387976, "parts": ["pack.stage1.wasm"]}, "song1": {"id": "b52e3a7951839344", "size": 3154948, "parts": ["pack.song1.wasm"]}, "arena": {"id": "141170501eaf67eb", "size": 389248, "parts": ["pack.arena.wasm"]}, "boss": {"id": "ac88726fdaea6b75", "size": 8374404, "parts": ["pack.boss.wasm"]}, "song2": {"id": "ad38ea1ba06eb864", "size": 2744132, "parts": ["pack.song2.wasm"]}};
+  const FILES = {"index.pck": {"id": "f88a48bd4d15e4e4", "size": 1028496, "parts": ["index.pck.wasm"]}, "index.wasm": {"id": "d01a5a7ad6be29e2", "gzip": ["index.gz.wasm"], "parts": ["index.wasm"]}};
+  const PACKS = {"play": {"id": "3334c6778f82f872", "size": 8663400, "parts": ["pack.play.wasm"]}, "tutorial": {"id": "b0efeaf7ad2b47f9", "size": 3014228, "parts": ["pack.tutorial.wasm"]}, "stage1": {"id": "f4f01ce5adffb06d", "size": 387976, "parts": ["pack.stage1.wasm"]}, "song1": {"id": "b52e3a7951839344", "size": 3154948, "parts": ["pack.song1.wasm"]}, "arena": {"id": "27be3ab47e2b28fe", "size": 394524, "parts": ["pack.arena.wasm"]}, "boss": {"id": "ac88726fdaea6b75", "size": 8374404, "parts": ["pack.boss.wasm"]}, "song2": {"id": "ad38ea1ba06eb864", "size": 2744132, "parts": ["pack.song2.wasm"]}};
   const canUnpack = typeof DecompressionStream === "function";
   const realFetch = window.fetch.bind(window);
   const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
