@@ -21,8 +21,8 @@
 // FILES is what the engine asks for at the start. PACKS is the rest of the game (scripts/autoload/packs.gd): it follows
 // in this order as soon as the start is here, or earlier when the game wants one.
 (() => {
-  const FILES = {"index.pck": {"id": "68e07d68d2e49c1a", "size": 1046420, "parts": ["index.pck.wasm"]}, "index.wasm": {"id": "d01a5a7ad6be29e2", "gzip": ["index.gz.wasm"], "parts": ["index.wasm"]}};
-  const PACKS = {"play": {"id": "d715050ab5e62f12", "size": 9612908, "parts": ["pack.play.wasm"]}, "tutorial": {"id": "b0efeaf7ad2b47f9", "size": 3014228, "parts": ["pack.tutorial.wasm"]}, "stage1": {"id": "f4f01ce5adffb06d", "size": 387976, "parts": ["pack.stage1.wasm"]}, "song1": {"id": "b52e3a7951839344", "size": 3154948, "parts": ["pack.song1.wasm"]}, "arena": {"id": "63c9707c736f251d", "size": 395100, "parts": ["pack.arena.wasm"]}, "boss": {"id": "b66d6e96dac88f70", "size": 8374484, "parts": ["pack.boss.wasm"]}, "song2": {"id": "ad38ea1ba06eb864", "size": 2744132, "parts": ["pack.song2.wasm"]}};
+  const FILES = {"index.pck": {"id": "ef0ef6ced5025f2f", "size": 1046644, "parts": ["index.pck.wasm"]}, "index.wasm": {"id": "d01a5a7ad6be29e2", "gzip": ["index.gz.wasm"], "parts": ["index.wasm"]}};
+  const PACKS = {"play": {"id": "47f28a8d49a94d68", "size": 9620852, "parts": ["pack.play.wasm"]}, "tutorial": {"id": "b0efeaf7ad2b47f9", "size": 3014228, "parts": ["pack.tutorial.wasm"]}, "stage1": {"id": "f4f01ce5adffb06d", "size": 387976, "parts": ["pack.stage1.wasm"]}, "song1": {"id": "b52e3a7951839344", "size": 3154948, "parts": ["pack.song1.wasm"]}, "arena": {"id": "4aaa7f46e960cff9", "size": 395100, "parts": ["pack.arena.wasm"]}, "boss": {"id": "b66d6e96dac88f70", "size": 8374484, "parts": ["pack.boss.wasm"]}, "song2": {"id": "ad38ea1ba06eb864", "size": 2744132, "parts": ["pack.song2.wasm"]}};
   const canUnpack = typeof DecompressionStream === "function";
   const realFetch = window.fetch.bind(window);
   const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -268,7 +268,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1046420,"index.wasm":22780347},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1046644,"index.wasm":22780347},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
