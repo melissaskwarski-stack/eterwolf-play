@@ -1,6 +1,5 @@
 The instruments in guitar_intro.wav and guitar_strum_1.wav, _2.wav and _3.wav (mixed by
-tools/build_solo_sounds.py) and in opening_stage.wav, opening_boss.wav and opening_soft.wav (mixed by
-tools/build_opening_sounds.py) are samples of the sound font "FluidR3 GM".
+tools/build_solo_sounds.py) are samples of the sound font "FluidR3 GM".
 
 Copyright (c) 2000-2002, 2008 Frank Wen <getfrank@gmail.com>
 
