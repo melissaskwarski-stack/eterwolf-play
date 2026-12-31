@@ -21,8 +21,8 @@
 // FILES is what the engine asks for at the start. PACKS is the rest of the game (scripts/autoload/packs.gd): it follows
 // in this order as soon as the start is here, or earlier when the game wants one.
 (() => {
-  const FILES = {"index.pck": {"id": "271f366d931beca0", "size": 1049024, "parts": ["index.pck.wasm"]}, "index.wasm": {"id": "d01a5a7ad6be29e2", "gzip": ["index.gz.wasm"], "parts": ["index.wasm"]}};
-  const PACKS = {"play": {"id": "c150bd396fef5015", "size": 9851736, "parts": ["pack.play.wasm"]}, "song2": {"id": "cf9b4266d6f21a09", "size": 2743313, "parts": ["pack.song2.wasm"], "song": true}, "tutorial": {"id": "4d6358c8485f4555", "size": 3014324, "parts": ["pack.tutorial.wasm"]}, "stage1": {"id": "53a041e38692ba4d", "size": 389304, "parts": ["pack.stage1.wasm"]}, "song3": {"id": "08bcf827cedb7a6c", "size": 2488731, "parts": ["pack.song3.wasm"], "song": true}, "song1": {"id": "d939cffc2660003c", "size": 3154144, "parts": ["pack.song1.wasm"], "song": true}, "arena": {"id": "f004fcf37379ca4d", "size": 395180, "parts": ["pack.arena.wasm"]}, "boss": {"id": "bee0e1e46066dbcb", "size": 8379572, "parts": ["pack.boss.wasm"]}};
+  const FILES = {"index.pck": {"id": "fcbe273b9fd86af3", "size": 1049008, "parts": ["index.pck.wasm"]}, "index.wasm": {"id": "d01a5a7ad6be29e2", "gzip": ["index.gz.wasm"], "parts": ["index.wasm"]}};
+  const PACKS = {"play": {"id": "f3997cba147178ac", "size": 9851736, "parts": ["pack.play.wasm"]}, "song2": {"id": "cf9b4266d6f21a09", "size": 2743313, "parts": ["pack.song2.wasm"], "song": true}, "tutorial": {"id": "4d6358c8485f4555", "size": 3014324, "parts": ["pack.tutorial.wasm"]}, "stage1": {"id": "53a041e38692ba4d", "size": 389304, "parts": ["pack.stage1.wasm"]}, "song3": {"id": "08bcf827cedb7a6c", "size": 2488731, "parts": ["pack.song3.wasm"], "song": true}, "song1": {"id": "d939cffc2660003c", "size": 3154144, "parts": ["pack.song1.wasm"], "song": true}, "arena": {"id": "f004fcf37379ca4d", "size": 395180, "parts": ["pack.arena.wasm"]}, "boss": {"id": "bee0e1e46066dbcb", "size": 8379572, "parts": ["pack.boss.wasm"]}};
   const canUnpack = typeof DecompressionStream === "function";
   const realFetch = window.fetch.bind(window);
   const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -361,7 +361,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1049024,"index.wasm":22780347},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1049008,"index.wasm":22780347},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
