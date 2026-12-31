@@ -21,8 +21,8 @@
 // FILES is what the engine asks for at the start. PACKS is the rest of the game (scripts/autoload/packs.gd): it follows
 // in this order as soon as the start is here, or earlier when the game wants one.
 (() => {
-  const FILES = {"index.pck": {"id": "8f8c4dcff80fed25", "size": 1046756, "parts": ["index.pck.wasm"]}, "index.wasm": {"id": "d01a5a7ad6be29e2", "gzip": ["index.gz.wasm"], "parts": ["index.wasm"]}};
-  const PACKS = {"play": {"id": "d5701d428f2186bb", "size": 9622100, "parts": ["pack.play.wasm"]}, "tutorial": {"id": "b0efeaf7ad2b47f9", "size": 3014228, "parts": ["pack.tutorial.wasm"]}, "stage1": {"id": "53a041e38692ba4d", "size": 389304, "parts": ["pack.stage1.wasm"]}, "song1": {"id": "b52e3a7951839344", "size": 3154948, "parts": ["pack.song1.wasm"]}, "arena": {"id": "4aaa7f46e960cff9", "size": 395100, "parts": ["pack.arena.wasm"]}, "boss": {"id": "075ae207e2d62e3d", "size": 8379540, "parts": ["pack.boss.wasm"]}, "song2": {"id": "ad38ea1ba06eb864", "size": 2744132, "parts": ["pack.song2.wasm"]}};
+  const FILES = {"index.pck": {"id": "098801e336c57fcf", "size": 1049248, "parts": ["index.pck.wasm"]}, "index.wasm": {"id": "d01a5a7ad6be29e2", "gzip": ["index.gz.wasm"], "parts": ["index.wasm"]}};
+  const PACKS = {"play": {"id": "5d7de9da82b288fc", "size": 9859216, "parts": ["pack.play.wasm"]}, "song2": {"id": "cf9b4266d6f21a09", "size": 2743313, "parts": ["pack.song2.wasm"], "song": true}, "tutorial": {"id": "3cc80766ca77540b", "size": 3014308, "parts": ["pack.tutorial.wasm"]}, "stage1": {"id": "53a041e38692ba4d", "size": 389304, "parts": ["pack.stage1.wasm"]}, "song3": {"id": "08bcf827cedb7a6c", "size": 2488731, "parts": ["pack.song3.wasm"], "song": true}, "song1": {"id": "d939cffc2660003c", "size": 3154144, "parts": ["pack.song1.wasm"], "song": true}, "arena": {"id": "f004fcf37379ca4d", "size": 395180, "parts": ["pack.arena.wasm"]}, "boss": {"id": "bee0e1e46066dbcb", "size": 8379572, "parts": ["pack.boss.wasm"]}};
   const canUnpack = typeof DecompressionStream === "function";
   const realFetch = window.fetch.bind(window);
   const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -137,7 +137,9 @@
         while (!s.ready) {
           try {
             await take("pack:" + name, PACKS[name], (chunk) => { chunks.push(chunk); s.got += chunk.length; });
-            (await engine).copyToFS("/packs/" + name + ".pck", await new Blob(chunks).arrayBuffer());
+            const all = new Blob(chunks);
+            if (PACKS[name].song) s.song = all;
+            else (await engine).copyToFS("/packs/" + name + ".pck", await all.arrayBuffer());
             s.ready = true;
           } catch (e) {
             console.warn(e);
@@ -158,6 +160,97 @@
     begin: (running) => engineIsHere(running),
   };
   startIsHere.then(async () => { for (const name of Object.keys(PACKS)) await bring(name); });
+
+  // The songs (scripts/audio/jukebox.gd tells which one, and how loud). The browser unpacks a song in the background and
+  // it is kept only once and only while it plays, SONG_RATE sounds a second: that is all a song of MUSIC_KBPS has.
+  const SONG_RATE = 32000;
+  const unpackSong = async (blob) => {
+    const Room = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    let room;
+    try { room = new Room(2, 1, SONG_RATE); } catch (e) { room = new Room(2, 1, 44100); }
+    const data = await blob.arrayBuffer();
+    return new Promise((ok, no) => {
+      const job = room.decodeAudioData(data, ok, no);
+      if (job && job.catch) job.catch(no);
+    });
+  };
+  let sound = null;  // the browser lets it make sounds after the first tap or key
+  let paused = false;
+  let song = null;   // name, level, wanted, buffer, source, gain; way = the last fade: from, to, start, stop
+  const awake = () => {
+    if (!song) return;
+    if (!sound) sound = new (window.AudioContext || window.webkitAudioContext)();
+    const run = !paused && !document.hidden;
+    if (run && sound.state !== "running") sound.resume().catch(() => {});
+    if (!run && sound.state === "running") sound.suspend().catch(() => {});
+  };
+  for (const kind of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) window.addEventListener(kind, awake, true);
+  document.addEventListener("visibilitychange", awake);
+  const loud = (one) => {
+    const [from, to, start, stop] = one.way;
+    return from + (to - from) * Math.min(Math.max((sound.currentTime - start) / (stop - start), 0), 1);
+  };
+  const slide = (one, level, seconds) => {
+    const now = sound.currentTime;
+    one.way = [loud(one), level, now, now + seconds];
+    one.gain.gain.cancelScheduledValues(now);
+    one.gain.gain.setValueAtTime(one.way[0], now);
+    one.gain.gain.linearRampToValueAtTime(level, now + seconds);
+  };
+  const end = (seconds) => {
+    const old = song;
+    song = null;
+    if (!old || !old.source) return;
+    if (sound.state !== "running") seconds = 0;
+    slide(old, 0, Math.max(seconds, 0.02));
+    setTimeout(() => { old.source.stop(); old.source.disconnect(); old.gain.disconnect(); old.source.buffer = null; }, seconds * 1000 + 60);
+  };
+  const begin = (one) => {
+    if (one !== song || !one.wanted || !one.buffer || one.source) return;
+    awake();
+    one.gain = sound.createGain();
+    one.gain.gain.value = one.level;
+    one.way = [one.level, one.level, 0, 1];
+    one.gain.connect(sound.destination);
+    one.source = sound.createBufferSource();
+    one.source.buffer = one.buffer;
+    one.source.loop = true;
+    one.source.connect(one.gain);
+    one.source.start();
+    one.buffer = null;
+  };
+  const cue = (name) => {
+    if (song && song.name === name) return;
+    end(0.3);
+    if (!state[name]) return;
+    const one = song = { name, level: 1, wanted: false, buffer: null, source: null, gain: null, way: null };
+    // The characters are more important than the menu's song.
+    startIsHere.then(() => bring("play")).then(() => bring(name)).then(async () => {
+      if (one !== song) return;
+      one.buffer = await unpackSong(state[name].song);
+      begin(one);
+    }).catch((e) => console.warn("No music: " + e));
+  };
+  window.gameMusic = {
+    cue,
+    play: (name, level) => {
+      cue(name);
+      if (!song) return;
+      song.level = level;
+      song.wanted = true;
+      if (song.source) slide(song, level, 0.3);
+      else begin(song);
+    },
+    fade: (level, seconds) => {
+      if (!song) return;
+      song.level = level;
+      if (song.source) slide(song, level, seconds);
+    },
+    stop: end,
+    pause: (on) => { paused = !!on; awake(); },
+    // For tests.
+    now: () => song && { name: song.name, plays: !!song.source, level: song.source ? loud(song) : 0, sound: sound && sound.state },
+  };
 })();
 </script>
 
@@ -268,7 +361,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1046756,"index.wasm":22780347},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1049248,"index.wasm":22780347},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
